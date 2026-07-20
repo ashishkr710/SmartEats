@@ -1,0 +1,113 @@
+name: CD – Continuous Deployment
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deployment environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options: [staging, production]
+
+jobs:
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    environment: staging
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-south-1
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name smarteats-staging --region ap-south-1
+
+      - name: Install Helm
+        uses: azure/setup-helm@v3
+
+      - name: Deploy to staging
+        run: |
+          helm upgrade --install smarteats ./k8s/helm/smarteats \
+            --namespace smarteats-staging \
+            --create-namespace \
+            --values ./k8s/helm/smarteats/values-staging.yaml \
+            --set global.image.tag=${{ github.sha }} \
+            --wait \
+            --timeout 10m
+
+      - name: Run smoke tests
+        run: |
+          kubectl run smoke-test \
+            --image=curlimages/curl:latest \
+            --namespace=smarteats-staging \
+            --restart=Never \
+            --rm \
+            -it \
+            -- curl -f http://auth-service:3001/api/health
+
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    environment: production
+    needs: [deploy-staging]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_PROD }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_PROD }}
+          aws-region: ap-south-1
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name smarteats-prod --region ap-south-1
+
+      - name: Install Helm
+        uses: azure/setup-helm@v3
+
+      - name: Deploy to production (Canary)
+        run: |
+          helm upgrade --install smarteats ./k8s/helm/smarteats \
+            --namespace smarteats-prod \
+            --create-namespace \
+            --values ./k8s/helm/smarteats/values-production.yaml \
+            --set global.image.tag=${{ github.ref_name }} \
+            --set global.canary.enabled=true \
+            --set global.canary.weight=20 \
+            --wait \
+            --timeout 15m
+
+      - name: Monitor canary for 5 minutes
+        run: sleep 300
+
+      - name: Promote canary to full rollout
+        run: |
+          helm upgrade smarteats ./k8s/helm/smarteats \
+            --namespace smarteats-prod \
+            --values ./k8s/helm/smarteats/values-production.yaml \
+            --set global.image.tag=${{ github.ref_name }} \
+            --set global.canary.enabled=false
+
+      - name: Notify Slack on success
+        uses: slackapi/slack-github-action@v1
+        with:
+          payload: |
+            {
+              "text": "✅ SmartEats ${{ github.ref_name }} deployed to production successfully!"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

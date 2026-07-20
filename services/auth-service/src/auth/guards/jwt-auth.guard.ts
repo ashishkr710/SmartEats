@@ -1,0 +1,17 @@
+import { Injectable, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import type { Observable } from 'rxjs';
+
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {
+  override canActivate(context: ExecutionContext): boolean | Promise<boolean> | Observable<boolean> {
+    return super.canActivate(context);
+  }
+
+  override handleRequest<T>(err: Error | null, user: T | false): T {
+    if (err ?? !user) {
+      throw new UnauthorizedException('Access token is invalid or expired. Please login again.');
+    }
+    return user as T;
+  }
+}

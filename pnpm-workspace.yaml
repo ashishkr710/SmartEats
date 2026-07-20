@@ -1,0 +1,6 @@
+packages:
+  - "services/*"
+  - "packages/*"
+  - "frontend/*"
+allowBuilds:
+  '@nestjs/core': set this to true or false

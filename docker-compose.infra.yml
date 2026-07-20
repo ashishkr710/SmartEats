@@ -1,0 +1,240 @@
+version: '3.9'
+
+# =============================================================================
+# SmartEats – Infrastructure Only
+# Starts: PostgreSQL (x5), Redis, Kafka, MongoDB, Elasticsearch, ClickHouse
+# Run: docker-compose -f docker-compose.infra.yml up -d
+# =============================================================================
+
+services:
+  # ─── PostgreSQL Databases ────────────────────────────────────────────────────
+  postgres-auth:
+    image: postgres:16-alpine
+    container_name: smarteats-postgres-auth
+    environment:
+      POSTGRES_DB: smarteats_auth
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_auth_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d smarteats_auth"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smarteats-network
+
+  postgres-users:
+    image: postgres:16-alpine
+    container_name: smarteats-postgres-users
+    environment:
+      POSTGRES_DB: smarteats_users
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_users_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d smarteats_users"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smarteats-network
+
+  postgres-restaurants:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: smarteats-postgres-restaurants
+    environment:
+      POSTGRES_DB: smarteats_restaurants
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_restaurants_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d smarteats_restaurants"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smarteats-network
+
+  postgres-orders:
+    image: postgres:16-alpine
+    container_name: smarteats-postgres-orders
+    environment:
+      POSTGRES_DB: smarteats_orders
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres_orders_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d smarteats_orders"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smarteats-network
+
+  postgres-delivery:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: smarteats-postgres-delivery
+    environment:
+      POSTGRES_DB: smarteats_delivery
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5436:5432"
+    volumes:
+      - postgres_delivery_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d smarteats_delivery"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smarteats-network
+
+  # ─── Redis ───────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: smarteats-redis
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smarteats-network
+
+  # ─── Apache Kafka (KRaft Mode) ────────────────────────────────────────────────
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: smarteats-kafka
+    ports:
+      - "9092:9092"
+      - "9093:9093"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 6
+      KAFKA_LOG_RETENTION_HOURS: 168
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    networks:
+      - smarteats-network
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: smarteats-kafka-ui
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: smarteats-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    depends_on:
+      - kafka
+    networks:
+      - smarteats-network
+
+  # ─── MongoDB ─────────────────────────────────────────────────────────────────
+  mongodb:
+    image: mongo:7
+    container_name: smarteats-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: password
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smarteats-network
+
+  # ─── Elasticsearch ────────────────────────────────────────────────────────────
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.0
+    container_name: smarteats-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    networks:
+      - smarteats-network
+
+  # ─── ClickHouse (Analytics) ───────────────────────────────────────────────────
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3-alpine
+    container_name: smarteats-clickhouse
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - smarteats-network
+
+volumes:
+  postgres_auth_data:
+  postgres_users_data:
+  postgres_restaurants_data:
+  postgres_orders_data:
+  postgres_delivery_data:
+  redis_data:
+  kafka_data:
+  mongodb_data:
+  elasticsearch_data:
+  clickhouse_data:
+
+networks:
+  smarteats-network:
+    driver: bridge
+    name: smarteats-network
