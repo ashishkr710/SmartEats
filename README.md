@@ -243,10 +243,10 @@ pnpm run dev
 | Phase | Description               | Status         |
 |-------|---------------------------|----------------|
 | 0     | Project Planning & Docs   | ✅ Complete    |
-| 1     | Repository Setup          | 🔄 In Progress |
-| 2     | Auth Service              | ⏳ Planned     |
-| 3     | User Service              | ⏳ Planned     |
-| 4     | Restaurant Service        | ⏳ Planned     |
+| 1     | Repository Setup          | ✅ Complete    |
+| 2     | Auth Service              | ✅ Complete    |
+| 3     | User Service              | ✅ Complete    |
+| 4     | Restaurant Service        | ✅ Complete    |
 | 5     | Order Service             | ⏳ Planned     |
 | 6     | Delivery Service          | ⏳ Planned     |
 | 7     | Redis Integration         | ⏳ Planned     |
