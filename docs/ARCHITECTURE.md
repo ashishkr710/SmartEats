@@ -1,179 +1,61 @@
-# Architecture Guide
-# SmartEats – AI-Powered Distributed Food Delivery Platform
+# SmartEats Architecture
 
-**Version**: 1.0.0  
-**Date**: 2026-07-21
+SmartEats is a highly scalable, distributed microservices platform designed for food delivery.
 
----
+## High-Level Architecture
 
-## Core Architectural Principles
+```mermaid
+graph TD
+    Client[Mobile/Web Client] --> Ingress[Nginx Ingress Controller]
+    
+    Ingress --> Auth[Auth Service :3001]
+    Ingress --> User[User Service :3002]
+    Ingress --> Rest[Restaurant Service :3003]
+    Ingress --> Order[Order Service :3004]
+    Ingress --> Del[Delivery Service :3005]
+    Ingress --> AI[AI Service :3006]
+    Ingress --> Notif[Notification Service :3007]
 
-SmartEats is built on six foundational principles:
+    Auth --> Redis[(Redis)]
+    Auth --> PG_Auth[(PostgreSQL)]
+    
+    User --> PG_User[(PostgreSQL)]
+    
+    Rest --> PG_Rest[(PostgreSQL)]
+    Rest --> ES[(Elasticsearch)]
+    
+    Order --> PG_Order[(PostgreSQL)]
+    Order --> Redis
+    
+    Del --> PG_Del[(PostgreSQL)]
+    Del --> Redis
+    
+    AI --> Mongo_AI[(MongoDB)]
+    
+    Notif --> Mongo_Notif[(MongoDB)]
+    Notif --> BullMQ[(BullMQ on Redis)]
 
-### 1. Clean Architecture
-
-Each service follows Clean Architecture with clear layers:
-
-```
-┌────────────────────────────────────────┐
-│          Infrastructure Layer          │  ← NestJS, TypeORM, Kafka, Redis
-│   ┌────────────────────────────────┐   │
-│   │      Application Layer         │   │  ← Controllers, Use Cases
-│   │  ┌──────────────────────────┐  │   │
-│   │  │     Domain Layer         │  │   │  ← Entities, Domain Services
-│   │  │  ┌────────────────────┐  │  │   │
-│   │  │  │   Core/Shared      │  │  │   │  ← Interfaces, Types
-│   │  │  └────────────────────┘  │  │   │
-│   │  └──────────────────────────┘  │   │
-│   └────────────────────────────────┘   │
-└────────────────────────────────────────┘
-```
-
-**Rule**: Dependencies point inward only. Domain never depends on Infrastructure.
-
-### 2. Domain-Driven Design (DDD)
-
-Each service maps to a **Bounded Context**:
-
-| Service           | Domain           | Aggregate Roots    |
-|-------------------|------------------|--------------------|
-| auth-service      | Identity         | UserAuth           |
-| user-service      | User             | Customer, Driver   |
-| restaurant-service| Catalog          | Restaurant, Menu   |
-| order-service     | Orders           | Order, Cart        |
-| delivery-service  | Delivery         | Delivery           |
-| ai-service        | Intelligence     | Conversation       |
-
-### 3. Event-Driven Architecture
-
-Services communicate **asynchronously** via Kafka events. No direct database access between services.
-
-```
-Direct HTTP: Used for synchronous queries (validation, reads)
-Kafka Events: Used for state changes and notifications
-WebSockets: Used for real-time updates (location, status)
+    Auth --> Kafka{{Apache Kafka}}
+    User --> Kafka
+    Rest --> Kafka
+    Order --> Kafka
+    Del --> Kafka
+    AI --> Kafka
+    Notif --> Kafka
 ```
 
-### 4. SOLID Principles
+## Service Responsibilities
+1. **Auth Service**: JWT issue, verification, password hashing.
+2. **User Service**: User profile management, address books.
+3. **Restaurant Service**: Menu management, geolocation search, reviews.
+4. **Order Service**: Cart, checkout, payment processing (Stripe).
+5. **Delivery Service**: Driver tracking, assignment, location updates.
+6. **AI Service**: Natural language search, meal recommendations, fraud detection, customer support.
+7. **Notification Service**: Multi-channel (Email, SMS, Push) event-driven alerts.
 
-- **S** — Each class has one responsibility (Service ≠ Controller ≠ Repository)
-- **O** — Open for extension (AI Provider abstraction)
-- **L** — Subtypes are substitutable (Strategy pattern for AI providers)
-- **I** — Fine-grained interfaces (Repository interfaces per aggregate)
-- **D** — Depend on abstractions (inject interfaces, not concrete classes)
-
-### 5. Resilience Patterns
-
-| Pattern          | Where Used                           | Implementation      |
-|------------------|--------------------------------------|---------------------|
-| Circuit Breaker  | All HTTP inter-service calls         | opossum library     |
-| Retry + Backoff  | Kafka consumers, external APIs       | Custom decorator    |
-| Idempotency      | Order placement, payment webhooks    | Redis key check     |
-| Outbox Pattern   | Order service Kafka publishing       | Debezium CDC        |
-| Saga             | Distributed order transaction        | Choreography-based  |
-| Dead Letter Queue| All Kafka consumer failures          | Native Kafka        |
-| Graceful Shutdown| All services                         | NestJS lifecycle    |
-
-### 6. Observability First
-
-Every service includes from day one:
-- Structured JSON logging (Pino)
-- OpenTelemetry auto-instrumentation
-- Prometheus metrics endpoint
-- Health check endpoints (liveness + readiness)
-- Correlation ID propagation
-
----
-
-## Feature-First Folder Structure
-
-Each service follows this structure:
-
-```
-src/
-├── [feature-name]/             # e.g., auth/, orders/, menu/
-│   ├── [feature].controller.ts
-│   ├── [feature].service.ts
-│   ├── [feature].module.ts
-│   ├── dto/                    # Data Transfer Objects
-│   ├── entities/               # TypeORM entities
-│   ├── interfaces/             # TypeScript interfaces
-│   ├── guards/                 # Auth guards
-│   ├── decorators/             # Custom decorators
-│   └── __tests__/              # Unit tests (co-located)
-├── shared/                     # Cross-feature utilities
-│   ├── filters/                # Exception filters
-│   ├── interceptors/           # Response interceptors
-│   ├── pipes/                  # Validation pipes
-│   ├── logger/                 # Logging service
-│   ├── redis/                  # Redis client
-│   └── kafka/                  # Kafka producer
-├── config/                     # Configuration files
-├── database/                   # Migrations, seeds
-├── health/                     # Health check module
-└── main.ts                     # Entry point
-```
-
-**Why feature-first over layer-first?**
-
-Feature-first (auth/, orders/) scales better than layer-first (controllers/, services/). When you add a new feature, all related files are in one place. When you delete a feature, you delete one folder.
-
----
-
-## Inter-Service Communication
-
-```
-            Sync (REST)              Async (Kafka)
-            ────────────             ─────────────
-Auth → *    Token validation         user.created
-User → *    Profile reads            user.updated
-Order → Restaurant  Inventory check  order.created
-Order → *   -                        payment.completed
-Delivery → *  -                      driver.assigned
-AI → *      Recommendations          fraud.detected
-```
-
-### HTTP Client Configuration
-
-All inter-service HTTP calls use:
-1. **Circuit breaker** (opossum) — opens after 5 failures in 60s
-2. **Retry** — 3 attempts with exponential backoff
-3. **Timeout** — 5 second default
-4. **Correlation ID** — propagated via headers
-
----
-
-## Shared Packages (`/packages`)
-
-| Package             | Purpose                                        |
-|---------------------|------------------------------------------------|
-| `@smarteats/common` | Shared decorators, pipes, filters, interceptors|
-| `@smarteats/types`  | Shared TypeScript types, DTOs, interfaces      |
-| `@smarteats/logger` | Pino structured logger wrapper                 |
-| `@smarteats/kafka`  | Typed Kafka producer/consumer abstraction      |
-| `@smarteats/redis`  | ioredis wrapper with typed helpers             |
-| `@smarteats/auth`   | JWT utilities, auth guards (reusable)          |
-| `@smarteats/database` | Base entity class, migration utilities       |
-
----
-
-## Scaling Considerations
-
-### What scales vertically (more CPU/RAM)
-- AI Service (inference workload)
-- Elasticsearch nodes
-
-### What scales horizontally (more replicas)
-- All NestJS services (stateless)
-- Kafka consumers (via consumer groups)
-- Redis (cluster mode)
-- PostgreSQL (read replicas)
-
-### What requires sharding at extreme scale
-- PostgreSQL orders table (by customer_id or date range)
-- Kafka topics (by region)
-- Redis (city-level geo isolation)
-
----
-
-*End of ARCHITECTURE.md v1.0.0*
+## Tech Stack
+- **Backend Framework**: NestJS + TypeScript
+- **Databases**: PostgreSQL (Relational), MongoDB (Document), Redis (Cache/Queue), Elasticsearch (Search)
+- **Message Broker**: Apache Kafka
+- **Orchestration**: Kubernetes + Helm
+- **Monitoring**: Prometheus, Grafana, Jaeger
