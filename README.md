@@ -248,8 +248,8 @@ pnpm run dev
 | 3     | User Service              | ✅ Complete    |
 | 4     | Restaurant Service        | ✅ Complete    |
 | 5     | Order Service             | ✅ Complete    |
-| 6     | Delivery Service          | ⏳ Planned     |
-| 7     | Redis Integration         | ⏳ Planned     |
+| 6     | Delivery Service          | ✅ Complete    |
+| 7     | AI Service                | ✅ Complete    |
 | 8     | Kafka Integration         | ⏳ Planned     |
 | 9     | AI Service                | ⏳ Planned     |
 | 10    | Notification Service      | ⏳ Planned     |
