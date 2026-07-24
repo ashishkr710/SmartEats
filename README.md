@@ -285,6 +285,7 @@ Contract Tests  → Pact (consumer-driven)
 | [Event Catalog](docs/EVENTS.md) | Kafka Events              |
 | [Deployment Guide](docs/DEPLOYMENT.md) | How to Deploy       |
 | [Monitoring](docs/MONITORING.md) | Observability Guide      |
+| [Client Integration](docs/FRONTEND_HANDOFF.md) | Frontend/Mobile Handoff Guide |
 | [ADRs](docs/ADR/)           | Architecture Decision Records  |
 
 ---
