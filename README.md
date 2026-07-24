@@ -286,6 +286,8 @@ Contract Tests  → Pact (consumer-driven)
 | [Deployment Guide](docs/DEPLOYMENT.md) | How to Deploy       |
 | [Monitoring](docs/MONITORING.md) | Observability Guide      |
 | [Client Integration](docs/FRONTEND_HANDOFF.md) | Frontend/Mobile Handoff Guide |
+| [Web Requirements](docs/REQUIREMENTS_WEB.md) | Web App Requirements |
+| [Mobile Requirements](docs/REQUIREMENTS_MOBILE.md) | Mobile App Requirements |
 | [ADRs](docs/ADR/)           | Architecture Decision Records  |
 
 ---
