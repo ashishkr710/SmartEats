@@ -1,0 +1,179 @@
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  environment: production
+
+# --- Shared Infrastructure ---
+redis:
+  enabled: true
+  auth:
+    enabled: false
+  master:
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: 250m, memory: 256Mi }
+
+kafka:
+  enabled: true
+  replicaCount: 3
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { cpu: 500m, memory: 1Gi }
+
+mongodb:
+  enabled: true
+  replicaCount: 1
+  auth:
+    enabled: false
+
+# --- Microservices ---
+services:
+  authService:
+    enabled: true
+    image:
+      repository: ashishkr710/smarteats-auth-service
+      tag: latest
+    replicaCount: 2
+    port: 3001
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 10
+      targetCPUUtilizationPercentage: 70
+    env:
+      NODE_ENV: production
+
+  userService:
+    enabled: true
+    image:
+      repository: ashishkr710/smarteats-user-service
+      tag: latest
+    replicaCount: 2
+    port: 3002
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 8
+      targetCPUUtilizationPercentage: 70
+
+  restaurantService:
+    enabled: true
+    image:
+      repository: ashishkr710/smarteats-restaurant-service
+      tag: latest
+    replicaCount: 2
+    port: 3003
+    resources:
+      requests: { cpu: 150m, memory: 256Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 8
+      targetCPUUtilizationPercentage: 70
+
+  orderService:
+    enabled: true
+    image:
+      repository: ashishkr710/smarteats-order-service
+      tag: latest
+    replicaCount: 3
+    port: 3004
+    resources:
+      requests: { cpu: 200m, memory: 256Mi }
+      limits: { cpu: 750m, memory: 512Mi }
+    autoscaling:
+      enabled: true
+      minReplicas: 3
+      maxReplicas: 15
+      targetCPUUtilizationPercentage: 60
+
+  deliveryService:
+    enabled: true
+    image:
+      repository: ashishkr710/smarteats-delivery-service
+      tag: latest
+    replicaCount: 2
+    port: 3005
+    resources:
+      requests: { cpu: 150m, memory: 256Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 10
+      targetCPUUtilizationPercentage: 70
+
+  aiService:
+    enabled: true
+    image:
+      repository: ashishkr710/smarteats-ai-service
+      tag: latest
+    replicaCount: 2
+    port: 3006
+    resources:
+      requests: { cpu: 250m, memory: 512Mi }
+      limits: { cpu: 1000m, memory: 1Gi }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 6
+      targetCPUUtilizationPercentage: 60
+
+  notificationService:
+    enabled: true
+    image:
+      repository: ashishkr710/smarteats-notification-service
+      tag: latest
+    replicaCount: 2
+    port: 3007
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 8
+      targetCPUUtilizationPercentage: 70
+
+# --- Ingress ---
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+  hosts:
+    - host: api.smarteats.app
+      paths:
+        - path: /api/v1/auth
+          service: auth-service
+          port: 3001
+        - path: /api/v1/users
+          service: user-service
+          port: 3002
+        - path: /api/v1/restaurants
+          service: restaurant-service
+          port: 3003
+        - path: /api/v1/orders
+          service: order-service
+          port: 3004
+        - path: /api/v1/deliveries
+          service: delivery-service
+          port: 3005
+        - path: /api/v1/ai
+          service: ai-service
+          port: 3006
+        - path: /api/v1/notifications
+          service: notification-service
+          port: 3007
+  tls:
+    - secretName: smarteats-tls
+      hosts:
+        - api.smarteats.app

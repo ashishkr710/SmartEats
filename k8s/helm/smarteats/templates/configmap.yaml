@@ -1,0 +1,46 @@
+{{- range $name, $service := .Values.services }}
+{{- if $service.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name | kebabcase }}-config
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    app: {{ $name | kebabcase }}
+data:
+  NODE_ENV: {{ $.Values.global.environment | default "production" | quote }}
+  PORT: {{ $service.port | quote }}
+  {{- if eq $name "authService" }}
+  DB_URL: "postgresql://postgres:password@postgres-auth:5432/smarteats_auth"
+  REDIS_HOST: "smarteats-redis-master"
+  REDIS_PORT: "6379"
+  KAFKA_BROKERS: "smarteats-kafka:9092"
+  {{- else if eq $name "userService" }}
+  DB_URL: "postgresql://postgres:password@postgres-users:5432/smarteats_users"
+  AUTH_SERVICE_URL: "http://auth-service:3001"
+  KAFKA_BROKERS: "smarteats-kafka:9092"
+  {{- else if eq $name "restaurantService" }}
+  DB_URL: "postgresql://postgres:password@postgres-restaurants:5432/smarteats_restaurants"
+  ELASTICSEARCH_URL: "http://elasticsearch:9200"
+  REDIS_HOST: "smarteats-redis-master"
+  KAFKA_BROKERS: "smarteats-kafka:9092"
+  {{- else if eq $name "orderService" }}
+  DB_URL: "postgresql://postgres:password@postgres-orders:5432/smarteats_orders"
+  REDIS_HOST: "smarteats-redis-master"
+  KAFKA_BROKERS: "smarteats-kafka:9092"
+  {{- else if eq $name "deliveryService" }}
+  DB_URL: "postgresql://postgres:password@postgres-delivery:5432/smarteats_delivery"
+  REDIS_HOST: "smarteats-redis-master"
+  KAFKA_BROKERS: "smarteats-kafka:9092"
+  {{- else if eq $name "aiService" }}
+  MONGO_URI: "mongodb://root:password@mongodb:27017/smarteats_ai?authSource=admin"
+  REDIS_HOST: "smarteats-redis-master"
+  KAFKA_BROKERS: "smarteats-kafka:9092"
+  {{- else if eq $name "notificationService" }}
+  MONGO_URI: "mongodb://root:password@mongodb:27017/smarteats_notifications?authSource=admin"
+  REDIS_HOST: "smarteats-redis-master"
+  KAFKA_BROKERS: "smarteats-kafka:9092"
+  {{- end }}
+{{- end }}
+{{- end }}

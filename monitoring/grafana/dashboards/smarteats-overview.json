@@ -1,0 +1,82 @@
+{
+  "__inputs": [{ "name": "DS_PROMETHEUS", "label": "Prometheus", "type": "datasource", "pluginId": "prometheus" }],
+  "__requires": [{ "type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "1.0.0" }],
+  "annotations": { "list": [] },
+  "description": "SmartEats Platform Overview Dashboard",
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Request Rate (req/s)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{
+        "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+        "expr": "sum by (job) (rate(http_requests_total[1m]))",
+        "legendFormat": "{{job}}"
+      }]
+    },
+    {
+      "id": 2,
+      "title": "Error Rate (%)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [{
+        "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+        "expr": "sum by (job) (rate(http_requests_total{status=~\"5..\"}[1m])) / sum by (job) (rate(http_requests_total[1m])) * 100",
+        "legendFormat": "{{job}} error %"
+      }]
+    },
+    {
+      "id": 3,
+      "title": "p95 Response Time (s)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [{
+        "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+        "expr": "histogram_quantile(0.95, sum by (job, le) (rate(http_request_duration_seconds_bucket[5m])))",
+        "legendFormat": "{{job}} p95"
+      }]
+    },
+    {
+      "id": 4,
+      "title": "Active Services",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [{
+        "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+        "expr": "count(up == 1)",
+        "legendFormat": "Services Up"
+      }]
+    },
+    {
+      "id": 5,
+      "title": "Kafka Messages/s",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [{
+        "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+        "expr": "sum by (topic) (rate(kafka_consumer_records_consumed_total[1m]))",
+        "legendFormat": "{{topic}}"
+      }]
+    },
+    {
+      "id": 6,
+      "title": "Notification Queue Depth",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [{
+        "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+        "expr": "bull_queue_waiting{queue=\"notifications\"}",
+        "legendFormat": "Waiting Jobs"
+      }]
+    }
+  ],
+  "schemaVersion": 38,
+  "tags": ["smarteats"],
+  "title": "SmartEats Platform Overview",
+  "uid": "smarteats-overview",
+  "version": 1
+}

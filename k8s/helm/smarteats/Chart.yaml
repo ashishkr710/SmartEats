@@ -1,0 +1,13 @@
+apiVersion: v2
+name: smarteats
+description: SmartEats — AI-Powered Distributed Food Delivery Platform
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - smarteats
+  - food-delivery
+  - microservices
+  - nestjs
+maintainers:
+  - name: SmartEats Team
