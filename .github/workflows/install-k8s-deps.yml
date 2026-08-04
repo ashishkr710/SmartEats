@@ -1,0 +1,95 @@
+name: Install K8s Dependencies
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to install dependencies into'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+
+jobs:
+  install-deps:
+    name: Install Dependencies (${{ github.event.inputs.environment }})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_STAGING || secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_STAGING || secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name smarteats-${{ github.event.inputs.environment }} --region us-east-1
+
+      - name: Install Helm
+        uses: azure/setup-helm@v3
+
+      - name: Add Helm Repositories
+        run: |
+          helm repo add bitnami https://charts.bitnami.com/bitnami
+          helm repo add elastic https://helm.elastic.co
+          helm repo update
+
+      - name: Create Namespace
+        run: |
+          kubectl create namespace smarteats-${{ github.event.inputs.environment }} --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Install Redis
+        run: |
+          helm upgrade --install smarteats-redis bitnami/redis \
+            --namespace smarteats-${{ github.event.inputs.environment }} \
+            --set auth.enabled=false \
+            --set master.resources.requests.cpu=50m \
+            --set master.resources.requests.memory=64Mi \
+            --set replica.replicaCount=0 \
+            --wait --timeout 5m
+
+      - name: Install Kafka
+        run: |
+          helm upgrade --install smarteats-kafka bitnami/kafka \
+            --namespace smarteats-${{ github.event.inputs.environment }} \
+            --set kraft.enabled=true \
+            --set zookeeper.enabled=false \
+            --set broker.resources.requests.cpu=100m \
+            --set broker.resources.requests.memory=256Mi \
+            --wait --timeout 5m
+
+      - name: Install MongoDB
+        run: |
+          helm upgrade --install mongodb bitnami/mongodb \
+            --namespace smarteats-${{ github.event.inputs.environment }} \
+            --set auth.rootPassword=password \
+            --set resources.requests.cpu=100m \
+            --set resources.requests.memory=256Mi \
+            --wait --timeout 5m
+
+      - name: Install Elasticsearch
+        run: |
+          helm upgrade --install elasticsearch elastic/elasticsearch \
+            --namespace smarteats-${{ github.event.inputs.environment }} \
+            --set replicas=1 \
+            --set minimumMasterNodes=1 \
+            --set resources.requests.cpu=200m \
+            --set resources.requests.memory=512Mi \
+            --set resources.limits.memory=1Gi \
+            --wait --timeout 5m
+
+      - name: Install PostgreSQL instances
+        run: |
+          for SVC in auth users restaurants orders delivery; do
+            helm upgrade --install postgres-$SVC bitnami/postgresql \
+              --namespace smarteats-${{ github.event.inputs.environment }} \
+              --set global.postgresql.auth.postgresPassword=password \
+              --set global.postgresql.auth.database=smarteats_$SVC \
+              --set primary.resources.requests.cpu=50m \
+              --set primary.resources.requests.memory=128Mi \
+              --wait --timeout 5m
+          done
