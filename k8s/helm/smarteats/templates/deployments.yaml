@@ -22,7 +22,7 @@ spec:
     spec:
       containers:
         - name: {{ $name | kebabcase }}
-          image: "{{ $service.image.repository }}:{{ $service.image.tag }}"
+          image: "{{ $service.image.repository }}:{{ $.Values.global.image.tag | default $service.image.tag }}"
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: {{ $service.port }}

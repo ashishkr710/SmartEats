@@ -1,0 +1,53 @@
+# values-production.yaml
+# Overrides for the smarteats-prod EKS environment.
+# This is merged on top of values.yaml during Helm deployment.
+
+global:
+  environment: production
+
+# Production uses the full replica counts from values.yaml
+# No overrides needed for replicaCount or autoscaling
+
+# Production Kafka: 3 replicas for HA
+kafka:
+  replicaCount: 3
+
+# Production ingress: AWS ALB with full TLS
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/certificate-arn: "" # Add your ACM cert ARN here
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+  hosts:
+    - host: api.smarteats.app
+      paths:
+        - path: /api/v1/auth
+          service: auth-service
+          port: 3001
+        - path: /api/v1/users
+          service: user-service
+          port: 3002
+        - path: /api/v1/restaurants
+          service: restaurant-service
+          port: 3003
+        - path: /api/v1/orders
+          service: order-service
+          port: 3004
+        - path: /api/v1/deliveries
+          service: delivery-service
+          port: 3005
+        - path: /api/v1/ai
+          service: ai-service
+          port: 3006
+        - path: /api/v1/notifications
+          service: notification-service
+          port: 3007
+  tls:
+    - secretName: smarteats-tls
+      hosts:
+        - api.smarteats.app

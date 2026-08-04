@@ -36,6 +36,19 @@ jobs:
       - name: Install Helm
         uses: azure/setup-helm@v3
 
+      - name: Install AWS Load Balancer Controller
+        run: |
+          helm repo add eks https://aws.github.io/eks-charts
+          helm repo update eks
+          helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-controller \
+            -n kube-system \
+            --set clusterName=smarteats-staging \
+            --set serviceAccount.create=true \
+            --set serviceAccount.name=aws-load-balancer-controller \
+            --wait \
+            --timeout 3m \
+            --atomic || true
+
       - name: Deploy to staging
         run: |
           helm upgrade --install smarteats ./k8s/helm/smarteats \
@@ -54,7 +67,7 @@ jobs:
             --restart=Never \
             --rm \
             -it \
-            -- curl -f http://auth-service:3001/api/health
+            -- curl -f http://auth-service:3001/api/v1/health
 
   deploy-production:
     name: Deploy to Production

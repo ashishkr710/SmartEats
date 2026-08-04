@@ -1,0 +1,126 @@
+# values-staging.yaml
+# Overrides for the smarteats-staging EKS environment.
+# This is merged on top of values.yaml during Helm deployment.
+
+global:
+  environment: staging
+
+# Staging uses fewer replicas and lower resources to save cost
+services:
+  authService:
+    replicaCount: 1
+    image:
+      repository: ashishkr710/smarteats-auth-service
+      tag: latest
+    autoscaling:
+      enabled: false
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits: { cpu: 200m, memory: 256Mi }
+
+  userService:
+    replicaCount: 1
+    image:
+      repository: ashishkr710/smarteats-user-service
+      tag: latest
+    autoscaling:
+      enabled: false
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits: { cpu: 200m, memory: 256Mi }
+
+  restaurantService:
+    replicaCount: 1
+    image:
+      repository: ashishkr710/smarteats-restaurant-service
+      tag: latest
+    autoscaling:
+      enabled: false
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { cpu: 200m, memory: 256Mi }
+
+  orderService:
+    replicaCount: 1
+    image:
+      repository: ashishkr710/smarteats-order-service
+      tag: latest
+    autoscaling:
+      enabled: false
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: 300m, memory: 256Mi }
+
+  deliveryService:
+    replicaCount: 1
+    image:
+      repository: ashishkr710/smarteats-delivery-service
+      tag: latest
+    autoscaling:
+      enabled: false
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { cpu: 200m, memory: 256Mi }
+
+  aiService:
+    replicaCount: 1
+    image:
+      repository: ashishkr710/smarteats-ai-service
+      tag: latest
+    autoscaling:
+      enabled: false
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+
+  notificationService:
+    replicaCount: 1
+    image:
+      repository: ashishkr710/smarteats-notification-service
+      tag: latest
+    autoscaling:
+      enabled: false
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits: { cpu: 200m, memory: 256Mi }
+
+# Staging Kafka: 1 replica instead of 3 (saves cost)
+kafka:
+  replicaCount: 1
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 300m, memory: 512Mi }
+
+# Staging ingress: use AWS ALB, no TLS for now
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+  hosts:
+    - host: ""   # AWS ALB will provide a hostname
+      paths:
+        - path: /api/v1/auth
+          service: auth-service
+          port: 3001
+        - path: /api/v1/users
+          service: user-service
+          port: 3002
+        - path: /api/v1/restaurants
+          service: restaurant-service
+          port: 3003
+        - path: /api/v1/orders
+          service: order-service
+          port: 3004
+        - path: /api/v1/deliveries
+          service: delivery-service
+          port: 3005
+        - path: /api/v1/ai
+          service: ai-service
+          port: 3006
+        - path: /api/v1/notifications
+          service: notification-service
+          port: 3007
+  tls: []  # No TLS in staging
