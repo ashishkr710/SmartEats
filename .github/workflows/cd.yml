@@ -28,10 +28,10 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_STAGING || secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_STAGING || secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ap-south-1
+          aws-region: us-east-1
 
       - name: Update kubeconfig
-        run: aws eks update-kubeconfig --name smarteats-staging --region ap-south-1
+        run: aws eks update-kubeconfig --name smarteats-staging --region us-east-1
 
       - name: Install Helm
         uses: azure/setup-helm@v3
@@ -71,10 +71,10 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_PROD }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_PROD }}
-          aws-region: ap-south-1
+          aws-region: us-east-1
 
       - name: Update kubeconfig
-        run: aws eks update-kubeconfig --name smarteats-prod --region ap-south-1
+        run: aws eks update-kubeconfig --name smarteats-prod --region us-east-1
 
       - name: Install Helm
         uses: azure/setup-helm@v3
