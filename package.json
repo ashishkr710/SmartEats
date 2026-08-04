@@ -2,14 +2,14 @@
   "name": "smarteats",
   "version": "1.0.0",
   "private": true,
-  "description": "SmartEats – AI-Powered Distributed Food Delivery Platform",
+  "description": "SmartEats \u2013 AI-Powered Distributed Food Delivery Platform",
   "engines": {
     "node": ">=20.0.0",
     "pnpm": ">=8.0.0"
   },
   "scripts": {
-    "dev": "turbo run dev",
-    "build": "turbo run build",
+    "dev": "node init && turbo run dev",
+    "build": "node init && turbo run build",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
     "test:coverage": "turbo run test:coverage",
