@@ -57,7 +57,12 @@ jobs:
             --values ./k8s/helm/smarteats/values-staging.yaml \
             --set global.image.tag=${{ github.sha }} \
             --wait \
-            --timeout 10m
+            --timeout 10m || (
+              echo "::error::Helm deployment timed out. Fetching pod status and events for debugging..."
+              kubectl get pods -n smarteats-staging
+              kubectl get events -n smarteats-staging --sort-by='.metadata.creationTimestamp' | tail -n 30
+              exit 1
+            )
 
       - name: Run smoke tests
         run: |
