@@ -33,6 +33,19 @@ jobs:
       - name: Update kubeconfig
         run: aws eks update-kubeconfig --name smarteats-staging --region us-east-1
 
+      - name: Validate cluster nodes and readiness
+        run: |
+          echo "Checking Kubernetes nodes..."
+          kubectl get nodes -o wide
+          ready=$(kubectl get nodes --no-headers 2>/dev/null | awk '{print $2}' | grep -c 'Ready')
+          if [ "$ready" -lt 1 ]; then
+            echo "::error::No Ready nodes available for scheduling. Check EKS node group / autoscaler."
+            kubectl get nodes -o wide
+            kubectl describe nodes || true
+            exit 1
+          fi
+          echo "✅ $ready Ready node(s) found, proceeding..."
+
       - name: Install Helm
         uses: azure/setup-helm@v3
 
@@ -40,12 +53,25 @@ jobs:
         run: |
           helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
           helm repo update ingress-nginx
+
           helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
             -n ingress-nginx \
             --create-namespace \
             --wait \
-            --timeout 5m \
-            --atomic || true
+            --timeout 10m
+
+          # Wait for controller rollout to fully complete
+          kubectl -n ingress-nginx rollout status deploy/ingress-nginx-controller --timeout=5m
+
+          # Verify IngressClass 'nginx' exists - fail loudly if missing
+          if ! kubectl get ingressclass nginx >/dev/null 2>&1; then
+            echo "::error::IngressClass 'nginx' not found after installing ingress-nginx"
+            kubectl get ingressclass -o wide || true
+            kubectl get pods -n ingress-nginx -o wide || true
+            kubectl logs -n ingress-nginx deploy/ingress-nginx-controller --tail=200 || true
+            exit 1
+          fi
+          echo "✅ IngressClass 'nginx' confirmed."
 
       - name: Deploy to staging
         run: |
@@ -57,8 +83,9 @@ jobs:
             --wait \
             --timeout 10m || (
               echo "::error::Helm deployment timed out. Fetching pod status and events for debugging..."
-              kubectl get pods -n smarteats-staging
-              kubectl get events -n smarteats-staging --sort-by='.metadata.creationTimestamp' | tail -n 30
+              kubectl get pods -n smarteats-staging -o wide || true
+              kubectl get events -n smarteats-staging --sort-by='.metadata.creationTimestamp' | tail -n 50 || true
+              kubectl describe deployment -n smarteats-staging || true
               exit 1
             )
 
