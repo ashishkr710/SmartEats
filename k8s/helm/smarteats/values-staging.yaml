@@ -15,7 +15,7 @@ services:
     autoscaling:
       enabled: false
     resources:
-      requests: { cpu: 50m, memory: 64Mi }
+      requests: { cpu: 10m, memory: 32Mi }
       limits: { cpu: 200m, memory: 256Mi }
 
   userService:
@@ -26,7 +26,7 @@ services:
     autoscaling:
       enabled: false
     resources:
-      requests: { cpu: 50m, memory: 64Mi }
+      requests: { cpu: 10m, memory: 32Mi }
       limits: { cpu: 200m, memory: 256Mi }
 
   restaurantService:
@@ -37,7 +37,7 @@ services:
     autoscaling:
       enabled: false
     resources:
-      requests: { cpu: 50m, memory: 128Mi }
+      requests: { cpu: 10m, memory: 32Mi }
       limits: { cpu: 200m, memory: 256Mi }
 
   orderService:
@@ -48,7 +48,7 @@ services:
     autoscaling:
       enabled: false
     resources:
-      requests: { cpu: 100m, memory: 128Mi }
+      requests: { cpu: 10m, memory: 32Mi }
       limits: { cpu: 300m, memory: 256Mi }
 
   deliveryService:
@@ -59,7 +59,7 @@ services:
     autoscaling:
       enabled: false
     resources:
-      requests: { cpu: 50m, memory: 128Mi }
+      requests: { cpu: 10m, memory: 32Mi }
       limits: { cpu: 200m, memory: 256Mi }
 
   aiService:
@@ -70,7 +70,7 @@ services:
     autoscaling:
       enabled: false
     resources:
-      requests: { cpu: 100m, memory: 256Mi }
+      requests: { cpu: 20m, memory: 64Mi }
       limits: { cpu: 500m, memory: 512Mi }
 
   notificationService:
@@ -81,24 +81,22 @@ services:
     autoscaling:
       enabled: false
     resources:
-      requests: { cpu: 50m, memory: 64Mi }
+      requests: { cpu: 10m, memory: 32Mi }
       limits: { cpu: 200m, memory: 256Mi }
 
 # Staging Kafka: 1 replica instead of 3 (saves cost)
 kafka:
   replicaCount: 1
   resources:
-    requests: { cpu: 100m, memory: 256Mi }
+    requests: { cpu: 50m, memory: 128Mi }
     limits: { cpu: 300m, memory: 512Mi }
 
-# Staging ingress: use AWS ALB, no TLS for now
+# Staging ingress: use NGINX, no TLS for now
 ingress:
   enabled: true
-  className: alb
+  className: nginx
   annotations:
-    kubernetes.io/ingress.class: alb
-    alb.ingress.kubernetes.io/scheme: internet-facing
-    alb.ingress.kubernetes.io/target-type: ip
+    kubernetes.io/ingress.class: nginx
   hosts:
     - host: ""   # AWS ALB will provide a hostname
       paths:
